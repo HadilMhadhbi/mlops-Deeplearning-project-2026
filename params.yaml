@@ -1,0 +1,94 @@
+# Paramètres du pipeline DVC (dvc.yaml).
+# Une modification ici relance automatiquement les étapes concernées avec `dvc repro`.
+
+data:
+  # Dataset principal : 140k Real and Fake Faces (dossier décompressé ou .zip)
+  main_source:
+    name: ffhq_stylegan
+    path: data/raw/140k-real-and-fake-faces
+  # Production simulée : Deepfake and Real Images (OpenForensics)
+  drift_source:
+    name: openforensics
+    path: data/raw/deepfake-and-real-images
+  # Sources ajoutées à l'entraînement : images de plusieurs générateurs
+  # (StyleGAN3, DALL-E 3, Midjourney, Stable Diffusion 3), visages et illustrations
+  extra_sources:
+    - name: deepdetect2025
+      path: data/raw/deepdetect-2025/deepdetect-2025.zip
+      per_class:
+        train: 3500
+        valid: 750
+        test: 750
+    - name: openforensics
+      path: data/raw/deepfake-and-real-images
+      per_class:
+        train: 3500
+        valid: 500
+        test: 500
+
+prepare:
+  seed: 42
+  image_size: 128
+  jpeg_quality: 95
+  # Images par classe (real et fake) : 2 x (3500 + 750 + 750) = 10 000 images
+  per_class:
+    train: 3500
+    valid: 750
+    test: 750
+  # Lot de production simulée : 2 x 1000 = 2 000 images
+  drift_per_class: 1000
+  output_dir: data/processed
+  drift_output_dir: data/drift
+
+features:
+  output_dir: data/features
+
+train:
+  # Les trois architectures comparées dans MLflow
+  models: [cnn, mobilenet_v2, efficientnet_b0]
+  pretrained: true          # poids ImageNet pour MobileNetV2 et EfficientNet-B0
+  epochs: 3
+  batch_size: 32
+  learning_rate: 0.0005
+  seed: 42
+  num_workers: 0
+  max_train_batches: null   # ex. 20 pour un essai rapide ; null = toutes les images
+  output_dir: models
+
+evaluate:
+  threshold: 0.5
+  batch_size: 64
+  latency_samples: 50
+  reports_dir: reports
+  # Objectifs du synopsis : promotion en « production » seulement s'ils sont tous atteints
+  targets:
+    min_f1: 0.90
+    min_roc_auc: 0.95
+    min_recall: 0.90
+    max_false_positive_rate: 0.05
+    max_latency_ms: 200
+
+mlflow:
+  # Remplacé par la variable MLFLOW_TRACKING_URI si elle est définie
+  # (ex. http://127.0.0.1:5000 quand le serveur MLflow tourne).
+  tracking_uri: sqlite:///mlflow.db
+  experiment: deepfake-shield
+  registered_model: deepfake-shield-detector
+
+monitoring:
+  # Lot de production simulé (part issue du dataset de dérive : 0 = aucune dérive)
+  drift_ratio: 1.0
+  batch_size: 1000
+  seed: 0
+  # Une variable dérive si p-value < alpha ET PSI >= psi_drift
+  alpha: 0.05
+  psi_drift: 0.1
+  # Alerte critique : PSI >= psi_critical sur une variable clé OU >= 30 % des variables en dérive
+  psi_critical: 0.2
+  drift_share_threshold: 0.3
+  key_features: [nettete, energie_hf, niveau_compression]
+  reports_dir: reports/drift
+  mlflow_experiment: deepfake-shield-monitoring
+  retraining:
+    include_production_data: true
+    production_per_class: 500

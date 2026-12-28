@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-test:
+    name: Lint + tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Installer les dépendances (PyTorch CPU)
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+
+      - name: flake8
+        run: flake8 src tests pipelines deploy demo
+
+      - name: black
+        run: black --check src tests pipelines deploy demo
+
+      - name: Pytest (couverture minimale 75 %)
+        run: pytest --cov-fail-under=75 --cov-report=xml
+        env:
+          MLFLOW_DISABLE_AGENT_HINT: "1"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+
+  docker:
+    name: Build de l'image Docker
+    needs: lint-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker build
+        run: docker build -t deepfake-shield-api:${{ github.sha }} .
+      - name: Smoke test (démarrage en mode dégradé, sans modèle)
+        run: |
+          docker run -d --name api -p 8000:8000 deepfake-shield-api:${{ github.sha }}
+          for i in $(seq 1 20); do
+            curl -sf http://127.0.0.1:8000/health && exit 0
+            sleep 2
+          done
+          docker logs api
+          exit 1
+
+  cml-report:
+    name: Rapport CML
+    if: github.event_name == 'pull_request'
+    needs: lint-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: iterative/setup-cml@v2
+
+      - name: Générer le rapport
+        run: |
+          pip install --no-deps .
+          python -m deepfake_shield.report --reports-dir reports --output report.md
+
+      - name: Publier le rapport en commentaire de la Pull Request
+        env:
+          REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: cml comment create --watermark-title="DeepFake Shield AI" report.md

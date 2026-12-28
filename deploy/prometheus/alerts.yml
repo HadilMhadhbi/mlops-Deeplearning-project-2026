@@ -1,0 +1,40 @@
+groups:
+  - name: deepfake-shield
+    rules:
+      - alert: DeriveDonneesCritique
+        expr: deepfake_drift_critical == 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Dérive critique des données de production"
+          description: >-
+            {{ $value }} : la dernière analyse dépasse le seuil (PSI >= 0.20 sur une variable clé
+            ou >= 30 % des variables en dérive). Le flow Prefect de réentraînement est déclenché.
+
+      - alert: PartVariablesEnDerive
+        expr: deepfake_drift_share >= 0.3
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Au moins 30 % des variables en dérive ({{ $value }})"
+
+      - alert: LatenceInferenceElevee
+        expr: >-
+          histogram_quantile(0.95,
+            sum(rate(deepfake_inference_latency_seconds_bucket{endpoint="predict"}[5m])) by (le)
+          ) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Latence p95 de /predict supérieure à 200 ms"
+
+      - alert: ApiIndisponible
+        expr: up{job="deepfake-shield-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "L'API DeepFake Shield ne répond plus"

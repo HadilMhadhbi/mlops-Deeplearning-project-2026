@@ -1,0 +1,42 @@
+# Déploiements Prefect 3 de DeepFake Shield AI.
+#
+# Mise en place (une fois) :
+#   prefect server start                                    # UI : http://127.0.0.1:4200
+#   prefect work-pool create deepfake-pool --type process
+#   prefect deploy --all
+#   prefect worker start --pool deepfake-pool
+#
+# Le worker exécute les flows dans le dossier du projet (étape « pull » ci-dessous) :
+# adaptez le chemin si le dépôt est cloné ailleurs.
+
+name: deepfake-shield
+prefect-version: 3.9.9
+
+pull:
+  - prefect.deployments.steps.set_working_directory:
+      directory: "C:/Hadil/projet_Mlops&dDeeplearning"
+
+deployments:
+  - name: surveillance-quotidienne
+    description: Analyse de dérive quotidienne ; réentraînement automatique si elle est critique.
+    entrypoint: pipelines/monitoring_flow.py:drift_monitoring_flow
+    parameters:
+      drift_ratio: 1.0
+      batch_size: 1000
+      auto_retrain: true
+    work_pool:
+      name: deepfake-pool
+    schedules:
+      - cron: "0 6 * * *"   # tous les jours à 6 h (UTC)
+        active: true
+    tags: [monitoring, drift]
+
+  - name: reentrainement-manuel
+    description: Réentraînement à la demande (pipeline DVC complet + Model Registry).
+    entrypoint: pipelines/retraining_flow.py:retraining_flow
+    parameters:
+      include_production_data: true
+      production_per_class: 500
+    work_pool:
+      name: deepfake-pool
+    tags: [training]

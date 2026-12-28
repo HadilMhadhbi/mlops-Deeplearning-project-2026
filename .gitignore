@@ -1,0 +1,28 @@
+# Données brutes (versionnées avec DVC, pas avec Git)
+archive*/
+*.zip
+/data/raw/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# MLflow / Prefect
+mlruns/
+mlartifacts/
+.prefect/
+
+# Tests et packaging
+.coverage
+.pytest_cache/
+*.egg-info/
+
+# MLflow (base locale du Tracking et du Model Registry)
+mlflow.db
+
+# Monitoring et déploiement (générés)
+reports/drift/
+deploy/releases/

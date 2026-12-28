@@ -1,0 +1,64 @@
+stages:
+  prepare:
+    cmd: python -m deepfake_shield.data.prepare --params params.yaml
+    deps:
+      - src/deepfake_shield/data
+      - ${data.main_source.path}
+      - ${data.drift_source.path}
+      - ${data.extra_sources[0].path}
+    params:
+      - data
+      - prepare
+    outs:
+      - data/processed
+      - data/drift
+
+  features:
+    cmd: python -m deepfake_shield.features.build --params params.yaml
+    deps:
+      - src/deepfake_shield/features
+      - data/processed
+      - data/drift
+    params:
+      - features
+    outs:
+      - data/features
+
+  train:
+    cmd: python -m deepfake_shield.models.train --params params.yaml
+    deps:
+      - src/deepfake_shield/models/architectures.py
+      - src/deepfake_shield/models/dataset.py
+      - src/deepfake_shield/models/metrics.py
+      - src/deepfake_shield/models/train.py
+      - data/processed
+    params:
+      - prepare.image_size
+      - train
+      - evaluate.threshold
+      - mlflow
+    outs:
+      - models
+    metrics:
+      - reports/train_metrics.json:
+          cache: false
+
+  evaluate:
+    cmd: python -m deepfake_shield.models.evaluate --params params.yaml
+    deps:
+      - src/deepfake_shield/models/evaluate.py
+      - src/deepfake_shield/models/metrics.py
+      - models/champion.onnx
+      - models/champion.json
+      - data/processed
+    params:
+      - evaluate
+      - mlflow
+    metrics:
+      - reports/metrics.json:
+          cache: false
+    plots:
+      - reports/plots/confusion_matrix.png:
+          cache: false
+      - reports/plots/roc_curve.png:
+          cache: false

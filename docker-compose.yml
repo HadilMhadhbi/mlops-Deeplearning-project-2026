@@ -1,0 +1,64 @@
+# Plateforme de service DeepFake Shield AI
+#
+#   python deploy/blue_green.py deploy   # 1er déploiement (blue), puis bascules blue <-> green
+#   docker compose up -d prometheus
+#
+#   API (via le proxy) : http://127.0.0.1:8000/docs
+#   blue / green direct : http://127.0.0.1:8001 / http://127.0.0.1:8002
+#   Prometheus          : http://127.0.0.1:9090 (onglet Alerts)
+
+x-api: &api
+  build: .
+  image: deepfake-shield-api:latest
+  restart: unless-stopped
+  environment: &api-env
+    MAX_UPLOAD_MB: "5"
+    MAX_BATCH_SIZE: "16"
+    DRIFT_REPORT_PATH: /app/reports/drift/latest.json
+
+services:
+  api-blue:
+    <<: *api
+    container_name: deepfake-api-blue
+    environment:
+      <<: *api-env
+      DEPLOYMENT_COLOR: blue
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./deploy/releases/blue:/app/models:ro
+      - ./reports/drift:/app/reports/drift:ro
+
+  api-green:
+    <<: *api
+    container_name: deepfake-api-green
+    environment:
+      <<: *api-env
+      DEPLOYMENT_COLOR: green
+    ports:
+      - "8002:8000"
+    volumes:
+      - ./deploy/releases/green:/app/models:ro
+      - ./reports/drift:/app/reports/drift:ro
+
+  proxy:
+    image: nginx:1.27-alpine
+    container_name: deepfake-proxy
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/nginx/conf.d:/etc/nginx/conf.d:ro
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: deepfake-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    depends_on:
+      - proxy

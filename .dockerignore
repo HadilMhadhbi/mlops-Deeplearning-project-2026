@@ -1,0 +1,19 @@
+# Seuls requirements-api.txt, pyproject.toml et src/ sont utiles au build
+.git
+.github
+.dvc
+.venv
+venv
+.pytest_cache
+**/__pycache__
+**/*.egg-info
+.coverage
+archive*
+data
+models
+reports
+mlruns
+mlartifacts
+mlflow.db
+tests
+*.zip

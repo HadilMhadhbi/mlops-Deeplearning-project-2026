@@ -1,0 +1,79 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python -m deepfake_shield.data.prepare --params params.yaml
+    deps:
+    - path: data/raw/140k-real-and-fake-faces
+      hash: md5
+      md5: 87dcec78a4768f3352f68fa2ae25ff06.dir
+      size: 4015459876
+      nfiles: 140000
+    - path: data/raw/deepfake-and-real-images
+      hash: md5
+      md5: a31917aee4d993e1e26b118032c62b72.dir
+      size: 416503560
+      nfiles: 43222
+    - path: src/deepfake_shield/data
+      hash: md5
+      md5: 570503d48894c49737b15cd41da5fee3.dir
+      size: 32983
+      nfiles: 6
+    params:
+      params.yaml:
+        data:
+          main_source:
+            name: ffhq_stylegan
+            path: data/raw/140k-real-and-fake-faces
+          drift_source:
+            name: openforensics
+            path: data/raw/deepfake-and-real-images
+        prepare:
+          seed: 42
+          image_size: 128
+          jpeg_quality: 95
+          per_class:
+            train: 3500
+            valid: 750
+            test: 750
+          drift_per_class: 1000
+          output_dir: data/processed
+          drift_output_dir: data/drift
+    outs:
+    - path: data/drift
+      hash: md5
+      md5: 94744c13c3b4767adff4681dce68693f.dir
+      size: 16442083
+      nfiles: 2001
+    - path: data/processed
+      hash: md5
+      md5: 95a0524408538576fd53d4e8ba425e23.dir
+      size: 86731724
+      nfiles: 10001
+  features:
+    cmd: python -m deepfake_shield.features.build --params params.yaml
+    deps:
+    - path: data/drift
+      hash: md5
+      md5: 94744c13c3b4767adff4681dce68693f.dir
+      size: 16442083
+      nfiles: 2001
+    - path: data/processed
+      hash: md5
+      md5: 95a0524408538576fd53d4e8ba425e23.dir
+      size: 86731724
+      nfiles: 10001
+    - path: src/deepfake_shield/features
+      hash: md5
+      md5: decf0840a1a387fa5a81c9e82cc7a758.dir
+      size: 19829
+      nfiles: 6
+    params:
+      params.yaml:
+        features:
+          output_dir: data/features
+    outs:
+    - path: data/features
+      hash: md5
+      md5: 26617cdc1ddcaad1e99a852d9e4ee0dd.dir
+      size: 2255119
+      nfiles: 2
