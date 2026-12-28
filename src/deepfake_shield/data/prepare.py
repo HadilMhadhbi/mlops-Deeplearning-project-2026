@@ -137,7 +137,9 @@ def sample_extra(
     """Tire un échantillon équilibré dans une source d'entraînement supplémentaire.
 
     Si la source n'a pas de split ``valid``, il est prélevé dans ``train``,
-    sans image commune entre les deux.
+    sans image commune entre les deux. Si une classe est absente de ``train``,
+    les trois splits sont tirés de toutes les images de la source, toujours
+    sans image commune.
 
     Args:
         refs: Images de la source.
@@ -147,7 +149,19 @@ def sample_extra(
     Returns:
         Les images tirées.
     """
-    if not any(ref.split == "valid" for ref in refs):
+    present = _group(refs)
+    if any(not present.get(("train", label)) for label in LABEL_NAMES):
+        refs = list(refs)
+        rng.shuffle(refs)
+        pooled: list[ImageRef] = []
+        for label in sorted(LABEL_NAMES):
+            pool = [ref for ref in refs if ref.label == label]
+            start = 0
+            for split, count in per_class.items():
+                pooled += [replace(ref, split=split) for ref in pool[start : start + count]]
+                start += count
+        refs = pooled
+    elif not any(ref.split == "valid" for ref in refs):
         groups = _group(refs)
         refs = [ref for ref in refs if ref.split != "train"]
         for label in sorted(LABEL_NAMES):

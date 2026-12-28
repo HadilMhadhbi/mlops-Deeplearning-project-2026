@@ -8,6 +8,10 @@ stages:
       md5: 87dcec78a4768f3352f68fa2ae25ff06.dir
       size: 4015459876
       nfiles: 140000
+    - path: data/raw/deepdetect-2025/deepdetect-2025.zip
+      hash: md5
+      md5: baa9f33c22ac779e9ce21409d19a9ac4
+      size: 3469590697
     - path: data/raw/deepfake-and-real-images
       hash: md5
       md5: a31917aee4d993e1e26b118032c62b72.dir
@@ -15,8 +19,8 @@ stages:
       nfiles: 43222
     - path: src/deepfake_shield/data
       hash: md5
-      md5: 570503d48894c49737b15cd41da5fee3.dir
-      size: 32983
+      md5: 4982c0fb069f9229d15f2db4995453c4.dir
+      size: 35161
       nfiles: 6
     params:
       params.yaml:
@@ -27,6 +31,19 @@ stages:
           drift_source:
             name: openforensics
             path: data/raw/deepfake-and-real-images
+          extra_sources:
+          - name: deepdetect2025
+            path: data/raw/deepdetect-2025/deepdetect-2025.zip
+            per_class:
+              train: 3500
+              valid: 750
+              test: 750
+          - name: openforensics
+            path: data/raw/deepfake-and-real-images
+            per_class:
+              train: 3000
+              valid: 500
+              test: 500
         prepare:
           seed: 42
           image_size: 128
@@ -46,9 +63,9 @@ stages:
       nfiles: 2001
     - path: data/processed
       hash: md5
-      md5: 95a0524408538576fd53d4e8ba425e23.dir
-      size: 86731724
-      nfiles: 10001
+      md5: c8305fb4eb77ddf24330309ddfb17245.dir
+      size: 238442570
+      nfiles: 28001
   features:
     cmd: python -m deepfake_shield.features.build --params params.yaml
     deps:

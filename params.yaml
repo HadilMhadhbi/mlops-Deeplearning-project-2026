@@ -21,8 +21,9 @@ data:
         test: 750
     - name: openforensics
       path: data/raw/deepfake-and-real-images
+      # Pas de Train/Real dans cette copie : les splits sont tirés de tout le dossier
       per_class:
-        train: 3500
+        train: 3000
         valid: 500
         test: 500
 
